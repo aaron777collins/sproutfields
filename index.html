@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sprout Fields — a peer-to-peer farming game</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌱</text></svg>">
+</head>
+<body>
+<header>
+  <h1>🌱 Sprout Fields</h1>
+  <div class="hud">
+    <div class="pill" title="Coins">🪙 <span id="hud-coins">0</span></div>
+    <div class="pill" title="Level">⭐ Lv <span id="hud-level">1</span></div>
+    <div class="xpbar" title="XP to next level"><div id="hud-xpfill"></div><span id="hud-xptext"></span></div>
+  </div>
+</header>
+
+<main>
+  <section id="farm-section">
+    <div id="seedbar"></div>
+    <div id="farm-grid"></div>
+    <p class="hint">Click an empty plot to plant the selected seed · click a glowing plot to harvest 🌾</p>
+  </section>
+
+  <aside id="sidebar">
+    <nav id="tabs">
+      <button data-tab="shop" class="active">Shop</button>
+      <button data-tab="barn">Barn</button>
+      <button data-tab="multi">Multiplayer</button>
+    </nav>
+
+    <div id="tab-shop" class="tab">
+      <h2>Seeds</h2><div id="shop-seeds"></div>
+      <h2>Upgrades</h2><div id="shop-upgrades"></div>
+      <h2>Land</h2><div id="shop-land"></div>
+    </div>
+
+    <div id="tab-barn" class="tab hidden">
+      <h2>Barn</h2>
+      <p class="hint">Harvested crops live here. Sell them for coins!</p>
+      <div id="barn-list"></div>
+      <button id="sell-all" class="btn wide">Sell everything</button>
+      <h2>Stats</h2><div id="stats"></div>
+    </div>
+
+    <div id="tab-multi" class="tab hidden">
+      <div id="mp-offline">
+        <label>Your farmer name
+          <input id="mp-name" maxlength="16" placeholder="e.g. Farmer Freya">
+        </label>
+        <div class="row">
+          <button id="mp-host" class="btn">🏡 Host a room</button>
+        </div>
+        <div class="row">
+          <input id="mp-code" maxlength="5" placeholder="CODE" style="text-transform:uppercase">
+          <button id="mp-join" class="btn">Join</button>
+        </div>
+        <p class="hint">Rooms are peer-to-peer (WebRTC). Share the 5-letter code with friends — no game server, no accounts.</p>
+      </div>
+
+      <div id="mp-online" class="hidden">
+        <div class="row spread">
+          <strong>Room: <span id="mp-roomcode"></span></strong>
+          <button id="mp-leave" class="btn small danger">Leave</button>
+        </div>
+        <p class="hint" id="mp-role"></p>
+        <h3>Farmers online</h3>
+        <div id="mp-roster"></div>
+        <h3>Town garden <span class="hint">(shared — anyone may plant &amp; harvest)</span></h3>
+        <div id="town-grid"></div>
+        <h3>Chat</h3>
+        <div id="mp-chatlog"></div>
+        <div class="row">
+          <input id="mp-chatinput" maxlength="200" placeholder="Say something…">
+          <button id="mp-chatsend" class="btn small">Send</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<div id="toasts"></div>
+
+<!-- generic modal -->
+<div id="modal-backdrop" class="hidden">
+  <div id="modal">
+    <h2 id="modal-title"></h2>
+    <div id="modal-body"></div>
+    <div id="modal-actions"></div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/game.js"></script>
+<script src="js/net.js"></script>
+</body>
+</html>

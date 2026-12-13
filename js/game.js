@@ -1,7 +1,9 @@
 // ---- Sprout Fields: core game (state, loop, UI) ----
 "use strict";
 
-const SAVE_KEY = "sproutfield…e.v1";
+const SAVE_KEY = "sproutfields-save-v1";
+// Legacy key from the first build, which shipped with a corrupted (ellipsis) key name.
+const LEGACY_SAVE_KEY = "sproutfield" + String.fromCharCode(0x2026) + "e.v1";
 
 const Game = {
   S: null,            // player state
@@ -26,22 +28,63 @@ function freshState() {
   };
 }
 
+// ---------- persistence ----------
+let storageOk = true;
+
+function storageProbe() {
+  try {
+    localStorage.setItem(SAVE_KEY + "-probe", "1");
+    localStorage.removeItem(SAVE_KEY + "-probe");
+    return true;
+  } catch (e) { return false; }
+}
+
+function showStorageWarning() {
+  const b = $("#storage-warning");
+  if (b) b.classList.remove("hidden");
+}
+
 function save() {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(Game.S)); } catch (e) { /* private mode */ }
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(Game.S));
+    if (!storageOk) {
+      storageOk = true;
+      const b = $("#storage-warning");
+      if (b) b.classList.add("hidden");
+    }
+  } catch (e) {
+    if (storageOk) {
+      storageOk = false;
+      showStorageWarning();
+    }
+  }
+}
+
+function saveNow() { // manual save with feedback
+  save();
+  if (storageOk) toast("💾 Saved");
+  else showStorageWarning();
+}
+
+function migrateLegacySave() {
+  try {
+    const legacy = localStorage.getItem(LEGACY_SAVE_KEY);
+    if (legacy !== null) {
+      if (localStorage.getItem(SAVE_KEY) === null) localStorage.setItem(SAVE_KEY, legacy);
+      localStorage.removeItem(LEGACY_SAVE_KEY);
+    }
+  } catch (e) { /* ignore */ }
 }
 
 function load() {
+  migrateLegacySave();
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return freshState();
     const s = JSON.parse(raw);
-    const base = freshState();
-    // shallow-merge with defaults so old saves don't break
-    return Object.assign(base, s, {
-      seeds: Object.assign(base.seeds, s.seeds),
-      up: Object.assign(base.up, s.up),
-      stats: Object.assign(base.stats, s.stats),
-    });
+    if (!s || typeof s !== "object") return freshState();
+    // Saved values win wholesale; keys missing from the save keep fresh defaults.
+    return Object.assign(freshState(), s);
   } catch (e) { return freshState(); }
 }
 
@@ -154,7 +197,7 @@ function plantAt(i) {
   if (CROPS[id].lvl > Game.S.level) return toast(`🔒 ${id} unlocks at level ${CROPS[id].lvl}`);
   if ((Game.S.seeds[id] || 0) < 1) return toast(`No ${CROPS[id].name} seeds! Buy some in the Shop.`);
   doPlant(i, id);
-  renderFarm(); renderSeeds();
+  renderFarm(); renderSeeds(); save();
 }
 
 function harvestAt(i) {
@@ -165,7 +208,7 @@ function harvestAt(i) {
   const c = CROPS[plot.crop];
   const n = doHarvest(i);
   toast(`${c.icon} +${n} ${c.name}${n > 1 ? "s" : ""} (+${c.xp} xp)`);
-  renderFarm(); renderBarn();
+  renderFarm(); renderBarn(); save();
 }
 
 function clickPlot(i) {
@@ -179,7 +222,7 @@ function buySeed(id, n) {
   if (CROPS[id].lvl > Game.S.level) return toast(`🔒 Unlocks at level ${CROPS[id].lvl}`);
   if (!spendCoins(cost)) return toast("Not enough coins 🪙");
   addSeed(id, n);
-  renderShop(); renderSeeds();
+  renderShop(); renderSeeds(); save();
 }
 
 function buyUpgrade(id) {
@@ -190,7 +233,7 @@ function buyUpgrade(id) {
   if (!spendCoins(cost)) return toast("Not enough coins 🪙");
   Game.S.up[id]++;
   toast(`${u.icon} ${u.name} → level ${Game.S.up[id]}`);
-  renderShop();
+  renderShop(); save();
 }
 
 function buyPlot() {
@@ -200,13 +243,13 @@ function buyPlot() {
   if (!spendCoins(cost)) return toast("Not enough coins 🪙");
   Game.S.plots.push(null);
   toast(`🚜 New plot! (${n + 1}/${PLOT.max})`);
-  renderFarm(); renderShop();
+  renderFarm(); renderShop(); save();
 }
 
 function sellCrop(id) {
   if (!removeCrop(id, 1)) return;
   gainCoins(CROPS[id].sell);
-  renderBarn();
+  renderBarn(); save();
 }
 
 // ---------- crew (NPC farmers) ----------
@@ -220,14 +263,14 @@ function hireWorker() {
   const name = pool.length ? pool[Math.floor(Math.random() * pool.length)] : "Helper-" + (n + 1);
   Game.S.workers.push({ id: "w" + Date.now(), name, role: "plant", xp: 0, level: 1, acc: 0 });
   toast(`🤠 Hired ${name}!`);
-  renderCrew();
+  renderCrew(); save();
 }
 
 function setWorkerRole(wid, role) {
   const w = Game.S.workers.find(w => w.id === wid);
   if (!w) return;
   w.role = role;
-  renderCrew();
+  renderCrew(); save();
 }
 
 function workerXpCheck(w) {
@@ -265,7 +308,7 @@ function sellAll() {
     delete Game.S.barn[id];
   }
   if (total) { gainCoins(total); toast(`Sold everything for 🪙 ${total}`); }
-  renderBarn();
+  renderBarn(); save();
 }
 
 // ---------- rendering ----------
@@ -565,7 +608,7 @@ function tick() {
       else break;
     }
   }
-  if (crewActed) { renderSeeds(); renderBarn(); renderCrew(); }
+  if (crewActed) { renderSeeds(); renderBarn(); renderCrew(); save(); }
 
   renderFarm();
   if (Game.town) renderTown();
@@ -591,8 +634,15 @@ function initGame() {
   });
 
   $("#sell-all").onclick = sellAll;
+
+  // persistence hardening: probe storage, save on every exit path, manual save button
+  storageOk = storageProbe();
+  if (!storageOk) showStorageWarning();
   window.addEventListener("beforeunload", save);
+  window.addEventListener("pagehide", save);
   document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
+  const saveBtn = $("#save-btn");
+  if (saveBtn) saveBtn.onclick = saveNow;
 
   renderAll();
   tick();

@@ -152,6 +152,7 @@ function hostTownAction(from, i, action, crop) {
       const c = CROPS[plot.crop];
       addCrop(plot.crop, n);
       grantXp(c.xp);
+      save();
       toast(`${c.icon} Town garden: +${n} ${c.name}${n > 1 ? "s" : ""}`);
       renderBarn();
     } else {
@@ -181,6 +182,7 @@ function joinerHandleData(msg) {
       if (!c) break;
       addCrop(msg.crop, msg.n);
       grantXp(c.xp);
+      save();
       toast(`${c.icon} Town garden: +${msg.n} ${c.name}${msg.n > 1 ? "s" : ""}`);
       renderBarn();
       break;
@@ -322,6 +324,7 @@ Net.townPlant = function (i) {
   if (!removeSeed(id, 1)) return toast(`No ${c.name} seeds!`);
   spendCoins(c.seedCost);
   renderSeeds();
+  save();
   send({ t: "act", action: "plant", i, crop: id });
   // optimistic local echo (host will broadcast authoritative state)
   Game.town.plots[i] = { crop: id, at: Date.now(), dur: c.grow * 1000 };
@@ -478,6 +481,7 @@ function receiveTradeOffer(msg) {
         send({ t: "trade:accept", to: msg.from, oid });
         UI.close();
         renderAll();
+        save();
         toast(`Trade with ${fromName} complete 🤝`);
       },
     },
@@ -496,6 +500,7 @@ function receiveTradeAccept(msg) {
   tradeApply(pend.offer);
   tradeReceive(pend.ask);
   renderAll();
+  save();
   toast(`Trade with ${msg.fromName} complete 🤝`);
 }
 

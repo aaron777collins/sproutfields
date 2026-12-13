@@ -6,8 +6,8 @@ const CROPS = {
   corn:     { name: "Corn",     icon: "🌽", seedCost: 30,  sell: 82,   grow: 90,  xp: 12,  lvl: 4 },
   tomato:   { name: "Tomato",   icon: "🍅", seedCost: 60,  sell: 170,  grow: 140, xp: 24,  lvl: 6 },
   pumpkin:  { name: "Pumpkin",  icon: "🎃", seedCost: 140, sell: 420,  grow: 240, xp: 55,  lvl: 8 },
-  goldroot: { name: "Goldroot", icon: "🥇", seedCost: 350, sell: 1100, grow: 400, xp: 130, lvl: 11 },
-  starfruit:{ name: "Starfruit",icon: "⭐", seedCost: 900, sell: 3000, grow: 640, xp: 320, lvl: 14 },
+  goldroot: { name: "Dragonfruit", icon: "🐉", seedCost: 350, sell: 1100, grow: 400, xp: 130, lvl: 11 }, // ids kept for save compatibility
+  starfruit:{ name: "Pineapple",  icon: "🍍", seedCost: 900, sell: 3000, grow: 640, xp: 320, lvl: 14 }, // ids kept for save compatibility
 };
 
 const CROP_IDS = Object.keys(CROPS);

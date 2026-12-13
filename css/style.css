@@ -44,6 +44,11 @@ h1 { font-size: 1.25rem; margin: 0; letter-spacing: .5px; }
   font-size: .72rem; color: var(--text); text-shadow: 0 1px 2px #000;
 }
 
+#storage-warning {
+  background: #4a2018; color: #ffd9d0; border-bottom: 1px solid var(--danger);
+  padding: 8px 18px; font-size: .85rem; text-align: center;
+}
+
 main {
   display: grid; grid-template-columns: 1fr 380px; gap: 16px;
   padding: 16px; max-width: 1200px; margin: 0 auto;

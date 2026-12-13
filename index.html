@@ -14,8 +14,11 @@
     <div class="pill" title="Coins">🪙 <span id="hud-coins">0</span></div>
     <div class="pill" title="Level">⭐ Lv <span id="hud-level">1</span></div>
     <div class="xpbar" title="XP to next level"><div id="hud-xpfill"></div><span id="hud-xptext"></span></div>
+    <button id="save-btn" class="btn small ghost" title="Save now (autosaves on every action too)">💾 Save</button>
   </div>
 </header>
+
+<div id="storage-warning" class="hidden">⚠️ This browser is blocking local storage (private window? storage settings?), so your farm <b>cannot be saved</b>. Progress will be lost when you close the tab.</div>
 
 <main>
   <section id="farm-section">

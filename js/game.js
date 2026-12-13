@@ -369,6 +369,7 @@ function renderShop() {
   const upBox = $("#shop-upgrades");
   upBox.innerHTML = "";
   for (const u of UPGRADES) {
+    if (u.id === "hands") continue; // Farmhands live in the Crew tab now
     const lvl = Game.S.up[u.id];
     const row = document.createElement("div");
     row.className = "shoprow";
@@ -414,6 +415,24 @@ function renderCrew() {
     hireBox.appendChild(b);
   } else {
     hireBox.innerHTML = `<span class="hint">Crew is full (${WORKERS.max}/${WORKERS.max}) 🎉</span>`;
+  }
+
+  const handsBox = $("#crew-hands");
+  if (handsBox) {
+    handsBox.innerHTML = "";
+    const u = UPGRADES.find(u => u.id === "hands");
+    const lvl = Game.S.up.hands;
+    const row = document.createElement("div");
+    row.className = "shoprow";
+    row.innerHTML = `<div class="info"><b>${u.icon} ${u.name}</b>
+      <small>level ${lvl}/${u.max} · ${u.desc(Math.max(1, lvl + 1))}${lvl >= u.max ? " (maxed)" : ""}<br>These helpers sell crops from your barn automatically — no field work, just the cash register.</small></div>`;
+    if (lvl < u.max) {
+      const b = document.createElement("button");
+      b.className = "btn small"; b.textContent = `Buy 🪙${fmtNum(u.cost(lvl))}`;
+      b.onclick = () => { buyUpgrade("hands"); renderCrew(); };
+      row.appendChild(b);
+    }
+    handsBox.appendChild(row);
   }
 
   list.innerHTML = "";

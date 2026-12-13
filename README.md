@@ -12,6 +12,11 @@ Open the page, pick a seed, click a plot to plant, wait for it to glow, click to
 - 🧑‍🌾 **Farmhands** — auto-sell crops from your barn
 - 🚜 **Land** — expand from 4 to 16 plots
 
+### Farm crew (new tab)
+- Hire up to 6 named NPC farmers (Gramps Tiller, Marge Sprouts, …).
+- Assign each a role: 🌱 **Plant** (auto-sows your selected seed into empty plots — falls back to any seeds you own), 🌾 **Harvest** (picks ripe crops for you), or 💤 **Off**.
+- Farmers earn XP per action and level up → they act faster (6s → 2.5s between tasks).
+
 ## Multiplayer (the ".io" part)
 
 Multiplayer is **peer-to-peer over WebRTC** (via [PeerJS](https://peerjs.com/), which uses a free public signaling broker just to introduce peers — after that, gameplay data flows directly between browsers).

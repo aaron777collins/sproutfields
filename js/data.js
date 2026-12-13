@@ -32,6 +32,21 @@ const PLOT = {
 
 const TOWN_PLOTS = 8;
 
+const WORKERS = {
+  max: 6,
+  hireCost: n => Math.round(400 * Math.pow(2.8, n)), // n = farmers already hired
+  baseInterval: 6000,      // ms between actions at level 1
+  intervalPerLevel: 450,   // ms faster per level
+  minInterval: 2500,
+  xpForLevel: l => Math.floor(20 * Math.pow(l, 1.5)), // xp needed for level l → l+1
+  names: ["Gramps Tiller", "Marge Sprouts", "Big Jim", "Petal", "Rooty",
+          "Hollis", "Fern", "C.B.", "Dusty", "Marigold", "Stonewall", "Pip"],
+};
+
+function workerInterval(w) {
+  return Math.max(WORKERS.minInterval, WORKERS.baseInterval - (w.level - 1) * WORKERS.intervalPerLevel);
+}
+
 // XP needed to go from `level` to level+1
 function xpForLevel(level) {
   return Math.floor(40 * Math.pow(level, 1.6));

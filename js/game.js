@@ -20,6 +20,7 @@ function freshState() {
     seeds: { carrot: 6 },
     barn: {},
     plots: new Array(PLOT.start).fill(null), // {crop, at, dur}
+    workers: [], // {id, name, role: 'plant'|'harvest'|'off', xp, level, acc}
     up: { water: 0, fert: 0, hands: 0 },
     stats: { harvested: 0, earned: 0, planted: 0, trades: 0 },
   };
@@ -118,26 +119,51 @@ function rollYield() {
 }
 
 // ---------- farm actions ----------
-function plantAt(i) {
-  const plot = Game.S.plots[i];
-  if (plot) return;
-  const id = Game.selectedSeed;
-  if (!CROPS[id] || CROPS[id].lvl > Game.S.level) return toast(`🔒 ${id} unlocks at level ${CROPS[id].lvl}`);
-  if (!removeSeed(id, 1)) return toast(`No ${CROPS[id].name} seeds! Buy some in the Shop.`);
-  Game.S.plots[i] = { crop: id, at: Date.now(), dur: Math.round(CROPS[id].grow * 1000 * growthMult()) };
-  Game.S.stats.planted++;
-  renderFarm(); renderSeeds();
+function seedForPlanting() {
+  const sel = Game.selectedSeed;
+  if ((Game.S.seeds[sel] || 0) > 0 && CROPS[sel].lvl <= Game.S.level) return sel;
+  for (const id of CROP_IDS) // fallback: any seed in hand, best crop first
+    if ((Game.S.seeds[id] || 0) > 0 && CROPS[id].lvl <= Game.S.level) return id;
+  return null;
 }
 
-function harvestAt(i) {
+function doPlant(i, id) {
+  if (Game.S.plots[i] || !id || (Game.S.seeds[id] || 0) < 1) return false;
+  removeSeed(id, 1);
+  Game.S.plots[i] = { crop: id, at: Date.now(), dur: Math.round(CROPS[id].grow * 1000 * growthMult()) };
+  Game.S.stats.planted++;
+  return true;
+}
+
+function doHarvest(i) {
   const plot = Game.S.plots[i];
-  if (!plot || Date.now() - plot.at < plot.dur) return;
+  if (!plot || Date.now() - plot.at < plot.dur) return 0;
   const c = CROPS[plot.crop];
   const n = rollYield();
   addCrop(plot.crop, n);
   Game.S.stats.harvested += n;
   grantXp(c.xp);
   Game.S.plots[i] = null;
+  return n;
+}
+
+function plantAt(i) {
+  if (Game.S.plots[i]) return;
+  const id = Game.selectedSeed;
+  if (!CROPS[id]) return;
+  if (CROPS[id].lvl > Game.S.level) return toast(`🔒 ${id} unlocks at level ${CROPS[id].lvl}`);
+  if ((Game.S.seeds[id] || 0) < 1) return toast(`No ${CROPS[id].name} seeds! Buy some in the Shop.`);
+  doPlant(i, id);
+  renderFarm(); renderSeeds();
+}
+
+function harvestAt(i) {
+  const plot = Game.S.plots[i];
+  if (!plot) return;
+  const remain = plot.dur - (Date.now() - plot.at);
+  if (remain > 0) return;
+  const c = CROPS[plot.crop];
+  const n = doHarvest(i);
   toast(`${c.icon} +${n} ${c.name}${n > 1 ? "s" : ""} (+${c.xp} xp)`);
   renderFarm(); renderBarn();
 }
@@ -181,6 +207,55 @@ function sellCrop(id) {
   if (!removeCrop(id, 1)) return;
   gainCoins(CROPS[id].sell);
   renderBarn();
+}
+
+// ---------- crew (NPC farmers) ----------
+function hireWorker() {
+  const n = Game.S.workers.length;
+  if (n >= WORKERS.max) return toast("Crew is full!");
+  const cost = WORKERS.hireCost(n);
+  if (!spendCoins(cost)) return toast("Not enough coins 🪙");
+  const taken = new Set(Game.S.workers.map(w => w.name));
+  const pool = WORKERS.names.filter(name => !taken.has(name));
+  const name = pool.length ? pool[Math.floor(Math.random() * pool.length)] : "Helper-" + (n + 1);
+  Game.S.workers.push({ id: "w" + Date.now(), name, role: "plant", xp: 0, level: 1, acc: 0 });
+  toast(`🤠 Hired ${name}!`);
+  renderCrew();
+}
+
+function setWorkerRole(wid, role) {
+  const w = Game.S.workers.find(w => w.id === wid);
+  if (!w) return;
+  w.role = role;
+  renderCrew();
+}
+
+function workerXpCheck(w) {
+  let need = WORKERS.xpForLevel(w.level);
+  let leveled = false;
+  while (w.xp >= need) {
+    w.xp -= need;
+    w.level++;
+    leveled = true;
+    need = WORKERS.xpForLevel(w.level);
+  }
+  if (leveled) toast(`🧑‍🌾 ${w.name} reached level ${w.level} — works faster!`);
+}
+
+function workerAct(w) {
+  if (w.role === "plant") {
+    const i = Game.S.plots.findIndex(p => !p);
+    if (i < 0) return false;
+    const id = seedForPlanting();
+    if (!id) return false;
+    return doPlant(i, id);
+  }
+  if (w.role === "harvest") {
+    const i = Game.S.plots.findIndex(p => p && Date.now() - p.at >= p.dur);
+    if (i < 0) return false;
+    return doHarvest(i) > 0;
+  }
+  return false; // off duty
 }
 
 function sellAll() {
@@ -325,6 +400,60 @@ function renderShop() {
   landBox.appendChild(row);
 }
 
+function renderCrew() {
+  const hireBox = $("#crew-hire");
+  const list = $("#crew-list");
+  if (!hireBox || !list) return;
+  const n = Game.S.workers.length;
+  hireBox.innerHTML = "";
+  if (n < WORKERS.max) {
+    const b = document.createElement("button");
+    b.className = "btn";
+    b.textContent = `Hire a farmer 🪙${fmtNum(WORKERS.hireCost(n))}`;
+    b.onclick = hireWorker;
+    hireBox.appendChild(b);
+  } else {
+    hireBox.innerHTML = `<span class="hint">Crew is full (${WORKERS.max}/${WORKERS.max}) 🎉</span>`;
+  }
+
+  list.innerHTML = "";
+  if (!n) list.innerHTML = `<p class="hint">No farmers yet. They plant your selected seed automatically (and grab any other seeds you have when it runs out), or harvest ripe crops for you. Farmers earn XP and work faster as they level up.</p>`;
+  for (const w of Game.S.workers) {
+    const card = document.createElement("div");
+    card.className = "shoprow";
+    card.style.flexDirection = "column";
+    card.style.alignItems = "stretch";
+
+    const top = document.createElement("div");
+    top.className = "row spread";
+    top.style.margin = "0";
+    const info = document.createElement("div");
+    const need = WORKERS.xpForLevel(w.level);
+    info.innerHTML = `<b>🧑‍🌾 ${w.name}</b> <small class="hint">Lv ${w.level} · ${w.xp}/${need} xp · acts every ${Math.round(workerInterval(w) / 1000)}s</small>`;
+    top.appendChild(info);
+
+    const roles = document.createElement("div");
+    for (const [role, icon, label] of [["plant", "🌱", "Plant"], ["harvest", "🌾", "Harvest"], ["off", "💤", "Off"]]) {
+      const rb = document.createElement("button");
+      rb.className = "btn small" + (w.role === role ? "" : " ghost");
+      rb.textContent = `${icon} ${label}`;
+      rb.onclick = () => setWorkerRole(w.id, role);
+      rb.style.marginLeft = "4px";
+      roles.appendChild(rb);
+    }
+    top.appendChild(roles);
+    card.appendChild(top);
+
+    const xpbar = document.createElement("div");
+    xpbar.className = "growbar";
+    xpbar.style.cssText = "position:static;width:100%;height:4px;margin-top:6px";
+    xpbar.innerHTML = `<div style="width:${Math.min(100, (w.xp / need) * 100)}%"></div>`;
+    card.appendChild(xpbar);
+
+    list.appendChild(card);
+  }
+}
+
 function renderBarn() {
   const box = $("#barn-list");
   box.innerHTML = "";
@@ -351,7 +480,7 @@ function renderBarn() {
 }
 
 function renderAll() {
-  renderHud(); renderSeeds(); renderFarm(); renderShop(); renderBarn();
+  renderHud(); renderSeeds(); renderFarm(); renderShop(); renderBarn(); renderCrew();
   if (!$("#mp-online").classList.contains("hidden")) renderTown();
 }
 
@@ -387,8 +516,13 @@ const UI = {
 // ---------- main loop ----------
 let autosellAcc = 0;
 let lastSave = Date.now();
+let lastTickT = Date.now();
 
 function tick() {
+  const now = Date.now();
+  const dt = now - lastTickT;
+  lastTickT = now;
+
   // auto-sell (Farmhands)
   const rate = Game.S.up.hands;
   if (rate > 0) {
@@ -399,9 +533,24 @@ function tick() {
       if (id) { removeCrop(id, 1); gainCoins(CROPS[id].sell); }
     }
   }
+
+  // crew (NPC farmers)
+  let crewActed = false;
+  for (const w of Game.S.workers) {
+    if (w.role === "off") continue;
+    const iv = workerInterval(w);
+    w.acc = Math.min((w.acc || 0) + dt, iv * 2); // cap so a sleeping tab doesn't fast-forward
+    while (w.acc >= iv) {
+      w.acc -= iv;
+      if (workerAct(w)) { crewActed = true; workerXpCheck(w); }
+      else break;
+    }
+  }
+  if (crewActed) { renderSeeds(); renderBarn(); renderCrew(); }
+
   renderFarm();
   if (Game.town) renderTown();
-  if (Date.now() - lastSave > 15000) { save(); lastSave = Date.now(); }
+  if (now - lastSave > 15000) { save(); lastSave = now; }
   setTimeout(tick, 250);
 }
 

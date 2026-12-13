@@ -83,6 +83,8 @@ main {
 .plot .timer { font-size: .78rem; color: var(--muted); margin-top: 6px; }
 .plot .growbar { position: absolute; bottom: 6px; left: 10%; width: 80%; height: 5px; background: #00000055; border-radius: 3px; overflow: hidden; }
 .plot .growbar div { height: 100%; background: var(--accent); }
+.growbar { background: #00000055; border-radius: 3px; overflow: hidden; }
+.growbar div { height: 100%; background: var(--accent); }
 .plot .plus { font-size: 1.6rem; color: #6b5a44; }
 .hint { color: var(--muted); font-size: .8rem; }
 

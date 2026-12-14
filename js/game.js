@@ -76,6 +76,18 @@ function migrateLegacySave() {
   } catch (e) { /* ignore */ }
 }
 
+// Crop IDs renamed in 2026-12; migrate any old inventories so nothing is lost.
+const CROP_ID_MIGRATIONS = { pumpkin: "watermelon", goldroot: "mango", starfruit: "pineapple" };
+
+function migrateCropIds(obj) {
+  for (const [oldId, newId] of Object.entries(CROP_ID_MIGRATIONS)) {
+    if (obj && obj[oldId] !== undefined) {
+      obj[newId] = (obj[newId] || 0) + obj[oldId];
+      delete obj[oldId];
+    }
+  }
+}
+
 function load() {
   migrateLegacySave();
   try {
@@ -84,7 +96,10 @@ function load() {
     const s = JSON.parse(raw);
     if (!s || typeof s !== "object") return freshState();
     // Saved values win wholesale; keys missing from the save keep fresh defaults.
-    return Object.assign(freshState(), s);
+    const state = Object.assign(freshState(), s);
+    migrateCropIds(state.seeds);
+    migrateCropIds(state.barn);
+    return state;
   } catch (e) { return freshState(); }
 }
 
